@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JD Las Chosetas - Sistema Integral Pro v14</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --p: #2e1a12; --g: #2e7d32; --o: #e65100; --accent: #d7ccc8; --blue: #2980b9; --red: #c0392b; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #f4f7f6; display: flex; min-height: 100vh; color: #333; }
+
+        .sidebar { width: 300px; background: var(--p); color: white; padding: 20px; position: fixed; height: 100vh; overflow-y: auto; z-index: 100; box-shadow: 2px 0 10px rgba(0,0,0,0.3); }
+        .main { margin-left: 300px; flex: 1; padding: 30px; width: 100%; }
+
+        .nav-btn { width: 100%; padding: 14px; margin-bottom: 10px; background: rgba(255,255,255,0.05); border: none; color: white; text-align: left; cursor: pointer; border-radius: 10px; display: flex; align-items: center; gap: 12px; font-size: 0.95rem; transition: all 0.3s ease; }
+        .nav-btn:hover { background: rgba(255,255,255,0.15); transform: translateX(5px); }
+        .nav-btn.active { background: var(--g); border-left: 6px solid #fff; font-weight: bold; }
+        
+        .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); margin-bottom: 25px; border: 1px solid #eee; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+        .field { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 0.8rem; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: 0.5px; }
+        input, select { padding: 12px; border: 2px solid #edeff2; border-radius: 10px; font-size: 1rem; transition: border-color 0.3s; }
+        input:focus { border-color: var(--g); outline: none; }
+
+        .btn-add { background: var(--g); color: white; border: none; padding: 16px; border-radius: 10px; width: 100%; cursor: pointer; font-weight: bold; font-size: 1.1rem; margin-top: 15px; box-shadow: 0 4px 6px rgba(46, 125, 50, 0.2); }
+        .btn-edit { background: #f39c12; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; }
+        .btn-del { background: var(--red); color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; }
+        
+        .table-container { overflow-x: auto; margin-top: 15px; border-radius: 10px; border: 1px solid #eee; }
+        table { width: 100%; border-collapse: collapse; background: white; min-width: 700px; }
+        th { background: #f8f9fa; padding: 15px; text-align: left; font-size: 0.85rem; color: #777; border-bottom: 2px solid #eee; }
+        td { padding: 14px; border-bottom: 1px solid #f1f1f1; font-size: 0.9rem; }
+
+        .modal { background: rgba(0,0,0,0.6); position: fixed; top:0; left:0; width:100%; height:100%; display:none; justify-content:center; align-items:center; z-index:1000; backdrop-filter: blur(3px); }
+        .modal-content { background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 500px; }
+
+        .config-row { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; background: #f9f9f9; padding: 10px; border-radius: 8px; }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; position: relative; }
+            .main { margin-left: 0; padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="sidebar">
+        <h1 style="font-size: 1.5rem; margin-bottom: 25px; text-align: center;">☕ JD CHOSETAS</h1>
+        <div id="menu-box"></div>
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+            <button class="nav-btn" style="background:var(--blue)" onclick="abrirModalPDF()">📊 GENERAR INFORMES PDF</button>
+            <button class="nav-btn" style="background:var(--o)" onclick="irAConfig()">⚙️ CONFIGURAR CASILLAS</button>
+            <button class="nav-btn" style="background:#555" onclick="exportarDatos()">💾 COPIA DE SEGURIDAD</button>
+        </div>
+    </nav>
+
+    <main class="main">
+        <h2 id="v-title" style="margin-bottom: 25px; font-size: 1.8rem; color: var(--p);">Iniciando...</h2>
+        <div id="v-content"></div>
+    </main>
+
+    <div id="modalPDF" class="modal">
+        <div class="modal-content">
+            <h3>📄 Reportes PDF</h3><br>
+            <label>Alcance:</label>
+            <select id="pdf-tipo" style="margin-bottom: 15px;">
+                <option value="todo">Todo el sistema</option>
+                <option value="especifico">Sección actual</option>
+            </select>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                <div><label>Año:</label><select id="pdf-anio"><option value="2025">2025</option><option value="2026" selected>2026</option></select></div>
+                <div><label>Mes:</label><select id="pdf-mes"><option value="todos">Todos</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button class="btn-add" onclick="generarPDF()" style="margin:0;">DESCARGAR</button>
+                <button class="btn-add" style="margin:0; background:#eee; color:#333;" onclick="cerrarModalPDF()">CERRAR</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SCHEMA_INICIAL = {
+            finca: { t: "Finca y Personal", ico: "🌱", order: 1, type: "unico", fields: [{id:"f1", l:"Propietario", ty:"text"}, {id:"f2", l:"Nombre Finca", ty:"text"}, {id:"f3", l:"Encargado", ty:"text"}] },
+            recoleccion: { t: "Recolección", ico: "🍒", order: 2, type: "lista", fields: [{id:"r1", l:"Fecha", ty:"date"}, {id:"r2", l:"Kilos Cereza", ty:"number"}, {id:"r3", l:"Lote/Lugar", ty:"text"}] },
+            despulpado: { t: "Despulpado", ico: "⚙️", order: 3, type: "lista", fields: [{id:"d1", l:"Fecha", ty:"date"}, {id:"d2", l:"Operario", ty:"text"}, {id:"d3", l:"Horas Máquina", ty:"number"}] },
+            fermentacion: { t: "Fermentación", ico: "💧", order: 4, type: "lista", fields: [{id:"fe1", l:"Inicio", ty:"datetime-local"}, {id:"fe2", l:"Fin", ty:"datetime-local"}, {id:"fe3", l:"Notas", ty:"text"}] },
+            secado: { t: "Secado", ico: "☀️", order: 5, type: "lista", fields: [{id:"s1", l:"Fecha Inicio", ty:"date"}, {id:"s2", l:"Cajón", ty:"text"}, {id:"s3", l:"Peso Final", ty:"number"}] },
+            almacenamiento: { t: "Almacenamiento", ico: "📦", order: 6, type: "lista", fields: [{id:"a1", l:"Fecha", ty:"date"}, {id:"a2", l:"Saca ID", ty:"text"}, {id:"a3", l:"Bodega", ty:"text"}] },
+            tostado: { t: "Tostado", ico: "🔥", order: 7, type: "lista", fields: [{id:"t1", l:"Fecha", ty:"date"}, {id:"t2", l:"Kilos Verde", ty:"number"}, {id:"t3", l:"Tueste", ty:"text"}] },
+            envasado: { t: "Envasado", ico: "🛍️", order: 8, type: "lista", fields: [{id:"e1", l:"Fecha", ty:"date"}, {id:"e2", l:"Cant. Bolsas", ty:"number"}, {id:"e3", l:"Tipo", ty:"text"}] },
+            ventas: { t: "Ventas", ico: "💰", order: 9, type: "lista", fields: [{id:"v1", l:"Fecha", ty:"date"}, {id:"v2", l:"Cliente", ty:"text"}, {id:"v3", l:"Total", ty:"number"}] },
+            limpieza: { t: "Limpieza", ico: "🧹", order: 10, type: "lista", fields: [{id:"l1", l:"Fecha", ty:"date"}, {id:"l2", l:"Área", ty:"text"}, {id:"l3", l:"Notas", ty:"text"}] }
+        };
+
+        let db = JSON.parse(localStorage.getItem('jd_v14_db')) || {};
+        let configApp = JSON.parse(localStorage.getItem('jd_v14_cfg')) || SCHEMA_INICIAL;
+        let seccionActual = 'finca';
+        let editIndex = -1;
+
+        function init() {
+            Object.keys(configApp).forEach(k => { if(!db[k]) db[k] = []; });
+            renderMenu();
+            irA(seccionActual);
+        }
+
+        function renderMenu() {
+            const box = document.getElementById('menu-box');
+            box.innerHTML = '';
+            Object.keys(configApp).sort((a,b)=>configApp[a].order - configApp[b].order).forEach(k => {
+                const btn = document.createElement('button');
+                btn.className = `nav-btn ${seccionActual === k ? 'active' : ''}`;
+                btn.innerHTML = `<span>${configApp[k].ico}</span> ${configApp[k].t}`;
+                btn.onclick = () => irA(k);
+                box.appendChild(btn);
+            });
+        }
+
+        function irA(k) {
+            seccionActual = k; editIndex = -1;
+            renderMenu();
+            const c = configApp[k];
+            document.getElementById('v-title').innerText = c.ico + " " + c.t;
+            
+            let html = `<div class="card"><div class="grid">`;
+            c.fields.forEach(f => {
+                html += `<div class="field"><label>${f.l}</label><input type="${f.ty || 'text'}" id="input-${f.id}"></div>`;
+            });
+            html += `</div><button class="btn-add" id="btn-main" onclick="guardar()">💾 GUARDAR</button></div>`;
+
+            if(c.type === 'lista') {
+                html += `<div class="card"><div class="table-container"><table><thead><tr>`;
+                c.fields.forEach(f => html += `<th>${f.l}</th>`);
+                html += `<th>Acciones</th></tr></thead><tbody>`;
+                (db[k] || []).forEach((reg, idx) => {
+                    html += `<tr>`;
+                    c.fields.forEach(f => html += `<td>${reg[f.id] || ''}</td>`);
+                    html += `<td><button class="btn-edit" onclick="cargarEdicion(${idx})">✏️</button> <button class="btn-del" onclick="eliminarRegistro(${idx})">🗑️</button></td></tr>`;
+                });
+                html += `</tbody></table></div></div>`;
+            } else if(db[k][0]) {
+                setTimeout(() => { c.fields.forEach(f => {
+                    const el = document.getElementById(`input-${f.id}`);
+                    if(el) el.value = db[k][0][f.id] || '';
+                }); }, 50);
+            }
+            document.getElementById('v-content').innerHTML = html;
+        }
+
+        function guardar() {
+            const c = configApp[seccionActual];
+            let reg = {};
+            c.fields.forEach(f => reg[f.id] = document.getElementById(`input-${f.id}`).value);
+            if(c.type === 'unico') db[seccionActual] = [reg];
+            else {
+                if(editIndex > -1) db[seccionActual][editIndex] = reg;
+                else db[seccionActual].push(reg);
+            }
+            save(); irA(seccionActual);
+        }
+
+        function cargarEdicion(idx) {
+            editIndex = idx;
+            const reg = db[seccionActual][idx];
+            configApp[seccionActual].fields.forEach(f => {
+                const el = document.getElementById(`input-${f.id}`);
+                if(el) el.value = reg[f.id];
+            });
+            document.getElementById('btn-main').innerText = "🔄 ACTUALIZAR";
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function eliminarRegistro(idx) {
+            if(confirm("¿Eliminar fila?")) { db[seccionActual].splice(idx, 1); save(); irA(seccionActual); }
+        }
+
+        // --- CONFIGURACIÓN CON SELECCIÓN DE TIPO ---
+        function irAConfig() {
+            seccionActual = 'config';
+            document.getElementById('v-title').innerText = "⚙️ Configuración de Casillas";
+            let html = `<p style="margin-bottom:20px;">Personaliza el nombre y el <b>tipo de dato</b> de cada casilla.</p>`;
+            
+            Object.keys(configApp).sort((a,b)=>configApp[a].order - configApp[b].order).forEach(k => {
+                html += `<div class="card"><h4>${configApp[k].ico} ${configApp[k].t}</h4><br>`;
+                configApp[k].fields.forEach((f, idx) => {
+                    html += `<div class="config-row">
+                        <input type="text" value="${f.l}" onchange="renombrarCampo('${k}', ${idx}, this.value)" style="flex:2; min-width:150px;" placeholder="Nombre">
+                        <select onchange="cambiarTipoCampo('${k}', ${idx}, this.value)" style="flex:1; min-width:120px;">
+                            <option value="text" ${f.ty === 'text' ? 'selected' : ''}>Texto</option>
+                            <option value="number" ${f.ty === 'number' ? 'selected' : ''}>Número</option>
+                            <option value="date" ${f.ty === 'date' ? 'selected' : ''}>Fecha</option>
+                            <option value="datetime-local" ${f.ty === 'datetime-local' ? 'selected' : ''}>Fecha/Hora</option>
+                            <option value="time" ${f.ty === 'time' ? 'selected' : ''}>Hora</option>
+                        </select>
+                        <button class="btn-edit" style="background:#ddd; color:#333" onclick="moverCampo('${k}', ${idx}, -1)">🔼</button>
+                        <button class="btn-edit" style="background:#ddd; color:#333" onclick="moverCampo('${k}', ${idx}, 1)">🔽</button>
+                        <button class="btn-del" onclick="eliminarCampo('${k}', ${idx})">❌</button>
+                    </div>`;
+                });
+                html += `<button class="nav-btn" style="background:#eee; color:#333; width:auto; margin-top:10px;" onclick="agregarCampo('${k}')">+ Añadir Casilla</button></div>`;
+            });
+            html += `<button class="btn-add" onclick="init()">CERRAR Y VOLVER</button>`;
+            document.getElementById('v-content').innerHTML = html;
+        }
+
+        function cambiarTipoCampo(k, idx, nuevoTipo) {
+            configApp[k].fields[idx].ty = nuevoTipo;
+            save();
+        }
+
+        function agregarCampo(k) {
+            const n = prompt("Nombre de la casilla:");
+            if(n) { configApp[k].fields.push({id: "c"+Date.now(), l: n, ty: "text"}); save(); irAConfig(); }
+        }
+
+        function eliminarCampo(k, idx) {
+            if(confirm("¿Borrar casilla?")) { configApp[k].fields.splice(idx, 1); save(); irAConfig(); }
+        }
+
+        function moverCampo(k, idx, dir) {
+            let fields = configApp[k].fields;
+            let nIdx = idx + dir;
+            if(nIdx >= 0 && nIdx < fields.length) { [fields[idx], fields[nIdx]] = [fields[nIdx], fields[idx]]; save(); irAConfig(); }
+        }
+
+        function renombrarCampo(k, idx, n) { configApp[k].fields[idx].l = n; save(); }
+
+        function generarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l');
+            const tipo = document.getElementById('pdf-tipo').value;
+            const anio = document.getElementById('pdf-anio').value;
+            const mes = document.getElementById('pdf-mes').value;
+            doc.setFontSize(18); doc.text("JD LAS CHOSETAS - REPORTE", 14, 15);
+            let y = 30;
+            let secciones = (tipo === 'todo') ? Object.keys(configApp) : [seccionActual];
+            secciones.forEach(k => {
+                let datos = db[k].filter(reg => {
+                    let fC = configApp[k].fields.find(f => f.ty === 'date' || f.ty === 'datetime-local');
+                    if(!fC || !reg[fC.id]) return true;
+                    let rA = reg[fC.id].substring(0,4);
+                    let rM = reg[fC.id].substring(5,7);
+                    return mes === 'todos' ? rA === anio : (rA === anio && rM === mes);
+                });
+                if(datos.length > 0) {
+                    doc.setFontSize(14); doc.text(configApp[k].t, 14, y);
+                    doc.autoTable({ head: [configApp[k].fields.map(f => f.l)], body: datos.map(r => configApp[k].fields.map(f => r[f.id])), startY: y + 2, theme: 'grid' });
+                    y = doc.lastAutoTable.finalY + 15;
+                }
+            });
+            doc.save(`Reporte_JD.pdf`); cerrarModalPDF();
+        }
+
+        function save() {
+            localStorage.setItem('jd_v14_db', JSON.stringify(db));
+            localStorage.setItem('jd_v14_cfg', JSON.stringify(configApp));
+        }
+
+        function exportarDatos() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "copia_chosetas.json"); dl.click();
+        }
+
+        init();
+    </script>
+</body>
+</html>
